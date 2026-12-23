@@ -7,6 +7,7 @@ import { STATUS_LABEL } from '../domain/constants';
 import { authorStats, rankAuthors, rankBooks, type AuthorSort } from '../domain/rankings';
 import { countBy, formatDuration, formatNumber } from '../domain/stats';
 import { isRated } from '../domain/rating';
+import { knownFinish } from '../domain/readDate';
 
 const MEDALS = ['🥇', '🥈', '🥉'];
 const tooltipStyle = { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 10, color: 'var(--text)' };
@@ -15,7 +16,7 @@ function useYears() {
   const lib = useLibrary();
   return useMemo(() => {
     const ys = new Set<string>();
-    for (const r of lib.readings) if (r.finishedAt) ys.add(r.finishedAt.slice(0, 4));
+    for (const r of lib.readings) { const f = knownFinish(r); if (f) ys.add(f.slice(0, 4)); }
     for (const s of lib.sessions) ys.add(s.date.slice(0, 4));
     return [...ys].sort().reverse();
   }, [lib.readings, lib.sessions]);

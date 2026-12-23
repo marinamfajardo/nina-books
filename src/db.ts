@@ -64,7 +64,9 @@ export interface Reading {
   finishedAt?: string;
   outcome: 'andamento' | 'concluida' | 'abandonada';
   /** Leitura antiga registrada só com o ano ('ano') ou com ano e mês ('mes') */
-  approx?: 'ano' | 'mes';
+  approx?: 'ano' | 'mes' | 'nao';
+  /** Início sem dia: só mês/ano, só ano, ou não lembro */
+  startApprox?: 'ano' | 'mes' | 'nao';
 }
 
 export interface Session {

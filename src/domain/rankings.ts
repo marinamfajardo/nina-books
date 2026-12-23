@@ -1,9 +1,10 @@
 import type { Book, Reading, Session } from '../db';
 import { daysBetween, sessionPages, sessionWords } from './stats';
 import { isRated } from './rating';
+import { knownFinish, startApproxOf } from './readDate';
 
 const finishedIn = (readings: Reading[], bookId: string, year?: string) =>
-  readings.filter((r) => r.bookId === bookId && r.outcome === 'concluida' && r.finishedAt && (!year || r.finishedAt.startsWith(year)));
+  readings.filter((r) => r.bookId === bookId && r.outcome === 'concluida' && r.finishedAt && (!year || !!knownFinish(r)?.startsWith(year)));
 
 /**
  * Ranking dos livros lidos: nota (maior primeiro), depois favorito, depois quem terminou mais recentemente.
@@ -84,13 +85,13 @@ export function authorStats(books: Book[], readings: Reading[], sessions: Sessio
 
   for (const st of map.values()) {
     const ids = new Set(st.books.map((b) => b.id));
-    const done = readings.filter((r) => ids.has(r.bookId) && r.outcome === 'concluida' && r.finishedAt && (!year || r.finishedAt.startsWith(year)));
+    const done = readings.filter((r) => ids.has(r.bookId) && r.outcome === 'concluida' && r.finishedAt && (!year || !!knownFinish(r)?.startsWith(year)));
     st.readsCount = done.length;
     st.booksRead = new Set(done.map((r) => r.bookId)).size;
     const dates = done.map((r) => r.finishedAt!).sort();
     st.firstRead = dates[0];
     st.lastRead = dates[dates.length - 1];
-    const spans = done.map((r) => daysBetween(r.startedAt, r.finishedAt!) + 1).filter((d) => d > 0);
+    const spans = done.filter((r) => !r.approx && !startApproxOf(r)).map((r) => daysBetween(r.startedAt, r.finishedAt!) + 1).filter((d) => d > 0);
     st.avgDaysToFinish = spans.length ? spans.reduce((a, b) => a + b, 0) / spans.length : undefined;
     const rated = st.books.filter((b) => isRated(b.rating));
     st.avgRating = rated.length ? rated.reduce((a, b) => a + b.rating, 0) / rated.length : 0;
@@ -117,8 +118,9 @@ export function bookReadingStats(book: Book, sessions: Session[], readings: Read
   const pages = sessions.reduce((a, s) => a + sessionPages(s), 0);
   const manual = sessions.filter((s) => !s.auto);
   const days = new Set(sessions.map((s) => s.date)).size;
-  const done = readings.filter((r) => r.outcome === 'concluida' && r.finishedAt);
-  const spans = done.map((r) => daysBetween(r.startedAt, r.finishedAt!) + 1);
+  // só conta dias quando início e fim são datas exatas
+  const done = readings.filter((r) => r.outcome === 'concluida' && r.finishedAt && !r.approx && !startApproxOf(r));
+  const spans = done.map((r) => daysBetween(r.startedAt, r.finishedAt!) + 1).filter((d) => d > 0);
   return {
     pages,
     words: sessions.reduce((a, s) => a + sessionWords(s, book), 0),

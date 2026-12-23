@@ -6,6 +6,7 @@ import { medals } from '../domain/achievements';
 import { authorStats, rankAuthors, rankBooks } from '../domain/rankings';
 import { countBy, filterByRange, formatDuration, formatNumber, totals, totalsByPeriod } from '../domain/stats';
 import { isRated, ratingSections } from '../domain/rating';
+import { knownFinish } from '../domain/readDate';
 
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
@@ -30,7 +31,7 @@ export default function Retrospective() {
     return { ranked, t, bestMonth, topAuthor, topGenre, longest, yearMedals, groups };
   }, [lib, year]);
 
-  const years = [...new Set(lib.readings.filter((r) => r.finishedAt).map((r) => r.finishedAt!.slice(0, 4)))].sort().reverse();
+  const years = [...new Set(lib.readings.map((r) => knownFinish(r)).filter(Boolean).map((f) => f!.slice(0, 4)))].sort().reverse();
 
   return (
     <div>

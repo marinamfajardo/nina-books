@@ -1,5 +1,6 @@
 import type { Book, Reading, Session } from '../db';
 import { DEFAULT_WORDS_PER_PAGE } from './constants';
+import { knownFinish } from './readDate';
 
 // ---------- Datas (sempre no fuso local, formato AAAA-MM-DD) ----------
 
@@ -154,8 +155,9 @@ export const totalsByGroup = (sessions: Session[], books: Map<string, Book>, by:
 export const finishedByPeriod = (readings: Reading[], period: Period) => {
   const map = new Map<string, number>();
   for (const r of readings) {
-    if (r.outcome !== 'concluida' || !r.finishedAt) continue;
-    const k = periodKey(r.finishedAt, period);
+    const f = knownFinish(r);
+    if (r.outcome !== 'concluida' || !f) continue;
+    const k = periodKey(f, period);
     map.set(k, (map.get(k) ?? 0) + 1);
   }
   return [...map.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([key, count]) => ({ key, count }));
@@ -220,7 +222,7 @@ export const goalProgress = (
   ref = today(),
 ) => {
   const y = String(year);
-  const booksDone = readings.filter((r) => r.outcome === 'concluida' && r.finishedAt?.startsWith(y)).length;
+  const booksDone = readings.filter((r) => r.outcome === 'concluida' && knownFinish(r)?.startsWith(y)).length;
   const pagesDone = sessions.filter((s) => s.date.startsWith(y)).reduce((sum, s) => sum + sessionPages(s), 0);
   const start = `${y}-01-01`;
   const end = `${y}-12-31`;

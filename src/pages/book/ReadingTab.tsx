@@ -1,3 +1,5 @@
+import { MonthYearPicker } from '../../components/MonthYearPicker';
+import { fromStored, readDateLabel, startApproxOf, toStored } from '../../domain/readDate';
 import { useEffect, useState } from 'react';
 import { fmtDate, fmtReadDate, Modal, useToast } from '../../components/ui';
 import { db, type Book, type Reading, type Session } from '../../db';
@@ -122,7 +124,7 @@ export function ReadingTab({ book, sessions, readings }: { book: Book; sessions:
               <h3 style={{ margin: 0 }}>{r.number === 1 ? 'Primeira leitura' : `${r.number}ª leitura (releitura)`}</h3>
               <span className="badge">{r.outcome === 'andamento' ? 'Em andamento' : r.outcome === 'concluida' ? 'Concluída' : 'Abandonada'}</span>
             </div>
-            <p className="small muted">{r.approx && r.startedAt === r.finishedAt ? 'Início: não lembro' : fmtDate(r.startedAt)}{r.finishedAt ? ` → ${fmtReadDate(r.finishedAt, r.approx)}` : ' → hoje'}</p>
+            <p className="small muted">Início: {readDateLabel(r.startedAt, startApproxOf(r))} → {r.finishedAt ? `${r.outcome === 'abandonada' ? 'parei' : 'conclusão'}: ${readDateLabel(r.finishedAt, r.approx)}` : 'hoje'}</p>
             {ss.map((s) => (
               <div key={s.id} className="row between small" style={{ padding: '6px 0', borderTop: '1px solid var(--border)' }}>
                 <span>{s.approx ? fmtReadDate(s.date, r.approx ?? 'mes') : fmtDate(s.date)}</span>
@@ -134,9 +136,16 @@ export function ReadingTab({ book, sessions, readings }: { book: Book; sessions:
             {r.outcome !== 'andamento' && (
               <details className="small mt">
                 <summary style={{ cursor: 'pointer' }}>Corrigir datas</summary>
-                <div className="grid2 mt">
-                  <label className="field"><span>Início</span><input type="date" value={r.startedAt} onChange={(e) => e.target.value && db.readings.update(r.id, { startedAt: e.target.value })} /></label>
-                  <label className="field"><span>Fim</span><input type="date" value={r.finishedAt ?? ''} onChange={(e) => e.target.value && db.readings.update(r.id, { finishedAt: e.target.value, approx: undefined })} /></label>
+                <div className="stack mt">
+                  <MonthYearPicker label="Início" value={fromStored(r.startedAt, startApproxOf(r))} onChange={(v) => {
+                    const s = toStored(v, today(), false, r.finishedAt ?? today());
+                    void db.readings.update(r.id, { startedAt: s.date, startApprox: s.approx });
+                  }} />
+                  <MonthYearPicker label={r.outcome === 'abandonada' ? 'Quando parei' : 'Conclusão'} value={fromStored(r.finishedAt, r.approx)} onChange={(v) => {
+                    const f = toStored(v, today(), true, r.finishedAt ?? today());
+                    void db.readings.update(r.id, { finishedAt: f.date, approx: f.approx, startApprox: startApproxOf(r) });
+                  }} />
+                  <p className="small muted">Deixe o ano em branco se não lembrar.</p>
                 </div>
                 <button className="danger small mt" onClick={async () => {
                   if (!confirm('Apagar esta leitura e suas sessões?')) return;

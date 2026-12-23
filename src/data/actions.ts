@@ -1,6 +1,7 @@
 import { db, nowIso, uid, type Book, type ListKind, type Reading, type Status } from '../db';
 import { DEFAULT_GENRES, DEFAULT_LANGUAGES } from '../domain/constants';
 import { closingSession, today } from '../domain/stats';
+import type { Approx } from '../domain/readDate';
 
 export async function seedDefaults() {
   if ((await db.lists.count()) > 0) return;
@@ -55,7 +56,7 @@ export async function findByIsbn(isbn?: string) {
 }
 
 /** `finished`: para livros já lidos no passado (data e se ela é aproximada). */
-export async function createBook(data: NewBook, finished?: { date: string; approx?: 'ano' | 'mes' }) {
+export async function createBook(data: NewBook, finished?: { date: string; approx?: Approx }) {
   const book: Book = {
     status: 'quero_ler', favorite: false, rating: 0, genres: [], tags: [],
     ...data,
@@ -104,7 +105,7 @@ async function startReading(bookId: string, date: string) {
  * - Lido fecha a leitura e registra as páginas que faltavam;
  * - Desisti fecha a leitura sem somar páginas extras.
  */
-export async function changeStatus(bookId: string, status: Status, date = today(), approx?: 'ano' | 'mes') {
+export async function changeStatus(bookId: string, status: Status, date = today(), approx?: Approx) {
   await db.transaction('rw', db.books, db.readings, db.sessions, async () => {
     const book = await db.books.get(bookId);
     if (!book) return;
@@ -119,7 +120,11 @@ export async function changeStatus(bookId: string, status: Status, date = today(
       if (!open) open = await startReading(bookId, date);
     }
     if (status === 'lido') {
-      if (!open) open = await startReading(bookId, date);
+      if (!open) {
+        open = await startReading(bookId, date);
+        // marcou como lido sem ter começado no app: o início é desconhecido
+        if (approx) await db.readings.update(open.id, { startApprox: 'nao' });
+      }
       const sessions = await db.sessions.where('readingId').equals(open.id).toArray();
       const close = closingSession(sessions, open.id, book.pageCount);
       if (close) {
@@ -128,7 +133,7 @@ export async function changeStatus(bookId: string, status: Status, date = today(
       await db.readings.update(open.id, { outcome: 'concluida', finishedAt: date, ...(approx ? { approx } : {}) });
     }
     if (status === 'desisti' && open) {
-      await db.readings.update(open.id, { outcome: 'abandonada', finishedAt: date });
+      await db.readings.update(open.id, { outcome: 'abandonada', finishedAt: date, ...(approx ? { approx } : {}) });
     }
     await db.books.update(bookId, { status, updatedAt: nowIso() });
   });

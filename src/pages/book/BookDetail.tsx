@@ -1,3 +1,5 @@
+import { MonthYearPicker } from '../../components/MonthYearPicker';
+import { readDateLabel, startApproxOf, toStored, type MonthYear } from '../../domain/readDate';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -6,7 +8,7 @@ import { BookForm } from '../../components/BookForm';
 import { FeelingPicker } from '../../components/FeelingPicker';
 import { feelingLabel } from '../../domain/feelings';
 import { countryName } from '../../domain/countries';
-import { CaptureButton, ChipSelect, Cover, Modal, Progress, Stars, fmtDate, fmtReadDate, useToast } from '../../components/ui';
+import { CaptureButton, ChipSelect, Cover, Modal, Progress, Stars, fmtDate, useToast } from '../../components/ui';
 import { CoverStep } from '../../components/CoverCropper';
 import { shrinkImage } from '../../services/media';
 import { db } from '../../db';
@@ -40,7 +42,7 @@ export default function BookDetail() {
   const [similar, setSimilar] = useState<'menu' | 'pick' | null>(null);
   const [coverPhoto, setCoverPhoto] = useState<Blob | null>(null);
   const [finishing, setFinishing] = useState<'lido' | 'desisti' | null>(null);
-  const [finishDate, setFinishDate] = useState(today());
+  const [finishWhen, setFinishWhen] = useState<MonthYear>(() => ({ year: new Date().getFullYear(), month: new Date().getMonth() + 1 }));
   const [finishSynopsis, setFinishSynopsis] = useState('');
   const sessions = useLiveQuery(() => (id ? db.sessions.where('bookId').equals(id).toArray() : []), [id]) ?? [];
   const readings = useLiveQuery(() => (id ? db.readings.where('bookId').equals(id).toArray() : []), [id]) ?? [];
@@ -56,7 +58,7 @@ export default function BookDetail() {
   const setStatus = async (s: typeof book.status | undefined) => {
     if (!s || s === book.status) return;
     if (s === 'lido' || s === 'desisti') {
-      setFinishDate(today());
+      setFinishWhen({ year: new Date().getFullYear(), month: new Date().getMonth() + 1 });
       setFinishSynopsis(book.synopsis ?? '');
       setFinishing(s);
       return;
@@ -131,8 +133,8 @@ export default function BookDetail() {
               <div><span className="muted">Formato</span><br /><b>{book.format ? FORMAT_LABEL[book.format] : '—'}</b></div>
               <div><span className="muted">Exemplar</span><br /><b>{book.ownership ? OWNERSHIP_LABEL[book.ownership] : '—'}</b></div>
               <div><span className="muted">📍 Onde está</span><br /><b>{loan ? `Emprestado para ${loan.person}` : book.location ?? '—'}</b></div>
-              {last && <div><span className="muted">Início</span><br /><b>{last.approx && last.startedAt === last.finishedAt ? 'Não lembro' : fmtDate(last.startedAt)}</b></div>}
-              {last?.finishedAt && <div><span className="muted">{last.outcome === 'abandonada' ? 'Desisti em' : 'Conclusão'}</span><br /><b>{fmtReadDate(last.finishedAt, last.approx)}</b></div>}
+              {last && <div><span className="muted">Início</span><br /><b>{readDateLabel(last.startedAt, startApproxOf(last))}</b></div>}
+              {last?.finishedAt && <div><span className="muted">{last.outcome === 'abandonada' ? 'Desisti em' : 'Conclusão'}</span><br /><b>{readDateLabel(last.finishedAt, last.approx)}</b></div>}
             </div>
             {loan && <div className="alert info small">📤 Emprestado para <b>{loan.person}</b> desde {fmtDate(loan.date)}. <Link to="/emprestimos">Ver empréstimos</Link></div>}
           </div>
@@ -223,7 +225,7 @@ export default function BookDetail() {
                 const s = d.status;
                 await updateFromDraft(book.id, { ...d, status: book.status });
                 setEditing(false);
-                if (s !== book.status) { setFinishDate(today()); setFinishSynopsis(d.synopsis ?? book.synopsis ?? ''); setFinishing(s); }
+                if (s !== book.status) { setFinishWhen({ year: new Date().getFullYear(), month: new Date().getMonth() + 1 }); setFinishSynopsis(d.synopsis ?? book.synopsis ?? ''); setFinishing(s); }
                 return;
               }
               await updateFromDraft(book.id, d);
@@ -237,9 +239,7 @@ export default function BookDetail() {
       {finishing && (
         <Modal title={finishing === 'lido' ? 'Terminei! 🎉' : 'Desisti do livro'} onClose={() => setFinishing(null)}>
           <div className="stack">
-            <label className="field"><span>{finishing === 'lido' ? 'Quando terminou?' : 'Quando parou?'}</span>
-              <input type="date" value={finishDate} max={today()} onChange={(e) => setFinishDate(e.target.value)} />
-            </label>
+            <MonthYearPicker label={finishing === 'lido' ? 'Quando terminou?' : 'Quando parou?'} value={finishWhen} onChange={setFinishWhen} />
             {finishing === 'lido' && (
               <div><span className="small muted" style={{ fontWeight: 700 }}>💗 Como o livro te fez sentir?</span>
                 <FeelingPicker value={book.feelings ?? []} onChange={(feelings) => updateBook(book.id, { feelings })} />
@@ -256,7 +256,8 @@ export default function BookDetail() {
                 : 'Só as páginas que você registrou como lidas entram nas estatísticas.'}
             </p>
             <button className="block" onClick={async () => {
-              await changeStatus(book.id, finishing, finishDate || today());
+              const when = toStored(finishWhen, today(), true);
+              await changeStatus(book.id, finishing, when.date, when.approx);
               if (finishing === 'lido' && finishSynopsis.trim() !== (book.synopsis ?? '')) {
                 await updateBook(book.id, { synopsis: finishSynopsis.trim() || undefined });
               }

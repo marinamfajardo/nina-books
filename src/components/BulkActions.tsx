@@ -1,3 +1,6 @@
+import { MonthYearPicker } from './MonthYearPicker';
+import { toStored, type MonthYear } from '../domain/readDate';
+import { today } from '../domain/stats';
 import { useState } from 'react';
 import { db, type Status } from '../db';
 import { changeStatus, deleteBook, updateBook } from '../data/actions';
@@ -16,6 +19,7 @@ export function BulkBar({ ids, total, onAll, onDone }: { ids: string[]; total: n
   const [action, setAction] = useState<Action>(null);
   const [value, setValue] = useState('');
   const [status, setStatus] = useState<Status>('lido');
+  const [when, setWhen] = useState<MonthYear>({});
   const locations = useList('location');
   const genres = useList('genre');
   const tags = useList('tag');
@@ -39,7 +43,8 @@ export function BulkBar({ ids, total, onAll, onDone }: { ids: string[]; total: n
       await each((id) => updateBook(id, { location: v || undefined }));
       finish(v ? `📍 ${livros(n)} em “${v}”` : `📍 Local apagado de ${livros(n)}`);
     } else if (action === 'status') {
-      await each((id) => changeStatus(id, status));
+      const w = toStored(when, today(), true);
+      await each((id) => changeStatus(id, status, w.date, status === 'lido' || status === 'desisti' ? w.approx : undefined));
       finish(`${livros(n)} em “${STATUS_LABEL[status]}”`);
     } else if (action === 'genero' && v) {
       await each(async (id) => { const b = await db.books.get(id); if (b) await updateBook(id, { genres: uniq([...b.genres, v]) }); });
@@ -121,7 +126,12 @@ export function BulkBar({ ids, total, onAll, onDone }: { ids: string[]; total: n
                 {(action === 'local' || action === 'saga') && <p className="small muted">Deixe em branco para apagar {action === 'local' ? 'a localização' : 'a saga'} desses livros.</p>}
               </>
             )}
-            {action === 'status' && status === 'lido' && <p className="small muted">Eles ficam como lidos hoje. Para mudar a data, abra cada livro.</p>}
+            {action === 'status' && (status === 'lido' || status === 'desisti') && (
+              <>
+                <MonthYearPicker label={status === 'lido' ? 'Quando terminou?' : 'Quando parou?'} value={when} onChange={setWhen} />
+                <p className="small muted">Deixe o ano em branco se não lembrar. Dá para mudar depois em cada livro, na aba Leitura.</p>
+              </>
+            )}
             <button type="submit" className="block" disabled={(action === 'genero' || action === 'tag') && !value.trim()}>Aplicar em {livros(n)}</button>
           </form>
         </Modal>

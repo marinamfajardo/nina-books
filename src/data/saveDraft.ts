@@ -1,3 +1,4 @@
+import { toStored } from '../domain/readDate';
 import type { BookDraft } from '../components/BookForm';
 import { db, type Book } from '../db';
 import { downloadCover } from '../services/bookLookup';
@@ -34,10 +35,21 @@ async function linkTarget(d: BookDraft) {
 }
 
 export async function createFromDraft(d: BookDraft) {
-  const { coverBlob: _, id: _id, readYear, readMonth, linkTo: _l, ...rest } = d;
+  const { coverBlob: _, id: _id, readYear, readMonth, startYear, startMonth, linkTo: _l, ...rest } = d;
   const cover = await resolveCover(d);
-  const finished = d.status === 'lido' ? pastReadingDate(readYear, readMonth) : undefined;
+  const now = today();
+  const ends = d.status === 'lido' || d.status === 'desisti';
+  const finished = ends ? toStored({ year: readYear, month: readMonth }, now, true) : undefined;
   const id = await createBook({ ...rest, ...cover }, finished);
+  if (d.status && d.status !== 'quero_ler') {
+    // início só com mês/ano (ou "não lembro"), nunca depois do fim
+    const start = toStored({ year: startYear, month: startMonth }, now, false, finished?.date ?? now);
+    const r = await db.readings.where('bookId').equals(id).first();
+    if (r) await db.readings.update(r.id, {
+      startedAt: finished && start.date > finished.date ? finished.date : start.date,
+      startApprox: start.approx,
+    });
+  }
   await linkTarget(d);
   return id;
 }
@@ -45,7 +57,7 @@ export async function createFromDraft(d: BookDraft) {
 export async function updateFromDraft(id: string, d: BookDraft) {
   const prev = await db.books.get(id);
   if (!prev) return;
-  const { coverBlob: _, id: _id, createdAt: _c, status, readYear: _y, readMonth: _m, linkTo: _l, ...rest } = d;
+  const { coverBlob: _, id: _id, createdAt: _c, status, readYear: _y, readMonth: _m, startYear: _sy, startMonth: _sm, linkTo: _l, ...rest } = d;
   const cover = await resolveCover(d, prev);
   if (cover.coverId !== prev.coverId && prev.coverId) await db.media.delete(prev.coverId);
   await updateBook(id, { ...rest, ...cover, workId: d.workId, editionLanguage: d.workId ? d.editionLanguage : undefined });

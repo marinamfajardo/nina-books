@@ -10,6 +10,7 @@ import { db, type Book, type Session } from '../db';
 import { useLibrary } from '../data/hooks';
 import { FORMAT_LABEL, STATUS_LABEL } from '../domain/constants';
 import { ratingLabel } from '../domain/rating';
+import { knownFinish } from '../domain/readDate';
 import {
   averagePagesPerDay, countBy, filterByRange, finishedByPeriod, formatDuration, formatNumber, goalProgress, pagesPerHour,
   ratingDistribution, streaks, timeByGenre, today, totals, totalsByGroup, totalsByPeriod, type GroupBy, type Period,
@@ -59,7 +60,7 @@ export default function Stats() {
   const from = year === 'todos' ? undefined : `${year}-01-01`;
   const to = year === 'todos' ? undefined : `${year}-12-31`;
   const sessions = useMemo(() => filterByRange(lib.sessions, from, to), [lib.sessions, from, to]);
-  const readings = useMemo(() => lib.readings.filter((r) => !from || (r.finishedAt && r.finishedAt >= from && r.finishedAt <= to!)), [lib.readings, from, to]);
+  const readings = useMemo(() => lib.readings.filter((r) => { const f = knownFinish(r); return !from || (!!f && f >= from && f <= to!); }), [lib.readings, from, to]);
 
   const t = totals(sessions, lib.bookMap);
   const st = streaks(lib.sessions);

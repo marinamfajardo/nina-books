@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo } from 'react';
 import { db, type Book, type ListKind, type Reading, type Session } from '../db';
 import { currentPage, progressPercent } from '../domain/stats';
+import { knownFinish } from '../domain/readDate';
 
 export interface BookMeta {
   pct: number;
@@ -50,7 +51,7 @@ export function useLibrary(): Library {
       const last = rs[rs.length - 1];
       const page = last ? currentPage(ss, last.id) : 0;
       const years = new Set<string>();
-      for (const x of rs) if (x.finishedAt && x.outcome === 'concluida') years.add(x.finishedAt.slice(0, 4));
+      for (const x of rs) { const f = knownFinish(x); if (f && x.outcome === 'concluida') years.add(f.slice(0, 4)); }
       for (const x of ss) years.add(x.date.slice(0, 4));
       const finished = rs.filter((x) => x.outcome === 'concluida' && x.finishedAt).map((x) => x.finishedAt!).sort();
       meta.set(book.id, {

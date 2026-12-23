@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import type { Book } from '../db';
 import { useMediaUrl } from '../services/media';
 import { NORMAL_MAX, ratingLabel } from '../domain/rating';
+import { readDateLabel, type Approx } from '../domain/readDate';
 
 // ---------- Ícones (traço fino) ----------
 const P = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
@@ -228,12 +229,7 @@ export const fmtDate = (iso?: string) => {
   return d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
 };
 /** Data de leitura: quando só foi informado o mês ou o ano, mostra só isso (sem inventar o dia). */
-export const fmtReadDate = (iso?: string, approx?: 'ano' | 'mes') => {
-  if (!iso) return '';
-  if (approx === 'ano') return iso.slice(0, 4);
-  if (approx === 'mes') return new Date(`${iso.slice(0, 7)}-15T12:00:00`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
-  return fmtDate(iso);
-};
+export const fmtReadDate = (iso?: string, approx?: Approx) => (iso ? readDateLabel(iso, approx) : '');
 
 export const fmtDateTime = (iso: string) =>
   new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });

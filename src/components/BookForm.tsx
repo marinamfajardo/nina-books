@@ -1,3 +1,4 @@
+import { MonthYearPicker } from './MonthYearPicker';
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Book, type Format, type ListKind, type Ownership, type Status } from '../db';
@@ -15,12 +16,11 @@ import { COUNTRY_OPTIONS, toCountryCode } from '../domain/countries';
 import { CaptureButton, ChipSelect, Cover, ErrorBox, Modal, MultiChips, Stars } from './ui';
 
 export type BookDraft = Partial<Book> & {
-  title: string; authors: string[]; coverBlob?: Blob; readYear?: number; readMonth?: number;
+  title: string; authors: string[]; coverBlob?: Blob; readYear?: number; readMonth?: number; startYear?: number; startMonth?: number;
   /** livro escolhido como "o mesmo livro" (outra edição/idioma) */
   linkTo?: string;
 };
 
-const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
 const num = (s: string) => (s.trim() === '' ? undefined : Math.max(0, Number(s)) || undefined);
 
@@ -188,24 +188,22 @@ export function BookForm({ initial, onSave, onCancel, saveLabel = 'Salvar', with
 
       <h3 className="mt">Classificação</h3>
       <div className="field"><span className="small muted" style={{ fontWeight: 700 }}>Status</span>
-        <ChipSelect options={STATUSES} labels={STATUS_LABEL} value={d.status} onChange={(s) => set({ status: (s ?? 'quero_ler') as Status })} />
+        <ChipSelect options={STATUSES} labels={STATUS_LABEL} value={d.status} onChange={(s) => {
+          const status = (s ?? 'quero_ler') as Status;
+          const now = { year: new Date().getFullYear(), month: new Date().getMonth() + 1 };
+          setD((x) => ({ ...x, status,
+            ...(x.startYear || status === 'quero_ler' || status === 'lido' || status === 'desisti' ? {} : { startYear: now.year, startMonth: now.month }),
+            ...(x.readYear || (status !== 'lido' && status !== 'desisti') ? {} : { readYear: now.year, readMonth: now.month }) }));
+        }} />
       </div>
-      {withSummary && d.status === 'lido' && (
-        <div className="card" style={{ background: 'var(--surface-2)', boxShadow: 'none' }}>
-          <b>📅 Quando você leu?</b>
-          <div className="grid2 mt">
-            <label className="field"><span>Ano</span>
-              <input inputMode="numeric" placeholder={String(new Date().getFullYear())} value={d.readYear ?? ''}
-                onChange={(e) => set({ readYear: Number(e.target.value.replace(/\D/g, '').slice(0, 4)) || undefined })} />
-            </label>
-            <label className="field"><span>Mês (opcional)</span>
-              <select value={d.readMonth ?? ''} onChange={(e) => set({ readMonth: Number(e.target.value) || undefined })}>
-                <option value="">Não lembro</option>
-                {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
-              </select>
-            </label>
-          </div>
-          <p className="small muted" style={{ margin: 0 }}>Para livros que você leu antes de usar o app (ex.: 2019). Em branco = terminei hoje.</p>
+      {withSummary && d.status && d.status !== 'quero_ler' && (
+        <div className="card stack" style={{ background: 'var(--surface-2)', boxShadow: 'none' }}>
+          <b>📅 Datas da leitura</b>
+          <MonthYearPicker label="Comecei em" value={{ year: d.startYear, month: d.startMonth }} onChange={(v) => set({ startYear: v.year, startMonth: v.month })} />
+          {(d.status === 'lido' || d.status === 'desisti') && (
+            <MonthYearPicker label={d.status === 'lido' ? 'Terminei em' : 'Parei em'} value={{ year: d.readYear, month: d.readMonth }} onChange={(v) => set({ readYear: v.year, readMonth: v.month })} />
+          )}
+          <p className="small muted" style={{ margin: 0 }}>Só mês e ano, sem dia. Deixe o ano em branco se não lembrar.</p>
         </div>
       )}
       <div className="row between">
