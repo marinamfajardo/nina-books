@@ -6,6 +6,7 @@ import { useLibrary, useList, type BookMeta } from '../data/hooks';
 import { FORMAT_LABEL, STATUS_LABEL, STATUSES } from '../domain/constants';
 import { applyFilters, countActive, seriesBooks, SORT_LABEL, sortBooks, type Filters, type SortKey } from '../domain/filters';
 import { ChipSelect, Cover, Icon, Modal, Stars } from './ui';
+import { BulkBar } from './BulkActions';
 import { isRated, ratingSections } from '../domain/rating';
 
 const VIEW_KEY = 'nina.view';
@@ -19,27 +20,42 @@ const loadPref = <T,>(key: string, fallback: T): T => {
   }
 };
 
-export function BookGrid({ books, meta }: { books: Book[]; meta: Map<string, BookMeta> }) {
+/** Seleção de vários livros (modo "Selecionar"). */
+export interface Selection { ids: Set<string>; toggle: (id: string) => void }
+
+/** Item que vira um botão com ✓ quando está selecionando, ou um link para o livro. */
+function Item({ book, sel, className, children }: { book: Book; sel?: Selection; className: string; children: React.ReactNode }) {
+  if (!sel) return <Link to={`/livro/${book.id}`} className={className}>{children}</Link>;
+  const on = sel.ids.has(book.id);
+  return (
+    <button type="button" className={`${className} pick${on ? ' on' : ''}`} aria-pressed={on} onClick={() => sel.toggle(book.id)}>
+      <span className="check">{on ? '✓' : ''}</span>
+      {children}
+    </button>
+  );
+}
+
+export function BookGrid({ books, meta, sel }: { books: Book[]; meta: Map<string, BookMeta>; sel?: Selection }) {
   return (
     <div className="shelf-grid">
       {books.map((b) => (
-        <Link key={b.id} to={`/livro/${b.id}`} className="shelf-item">
+        <Item key={b.id} book={b} sel={sel} className="shelf-item">
           <Cover book={b} pct={meta.get(b.id)?.pct} />
           <div className="t">{b.title}</div>
           <div className="a ellipsis">{b.authors.join(', ')}</div>
-        </Link>
+        </Item>
       ))}
     </div>
   );
 }
 
-export function BookList({ books, meta }: { books: Book[]; meta: Map<string, BookMeta> }) {
+export function BookList({ books, meta, sel }: { books: Book[]; meta: Map<string, BookMeta>; sel?: Selection }) {
   return (
     <div>
       {books.map((b) => {
         const m = meta.get(b.id);
         return (
-          <Link key={b.id} to={`/livro/${b.id}`} className="list-item">
+          <Item key={b.id} book={b} sel={sel} className="list-item">
             <Cover book={b} showFav={false} />
             <div className="grow">
               <div style={{ fontWeight: 700 }}>{b.favorite && <span style={{ color: 'var(--accent)' }}>♥ </span>}{b.title}</div>
@@ -51,8 +67,9 @@ export function BookList({ books, meta }: { books: Book[]; meta: Map<string, Boo
                 {b.feelings?.length ? <span>{b.feelings.slice(0, 4).join('')}</span> : null}
                 {m && m.pct > 0 && m.pct < 100 && <span className="small muted">{m.pct}%</span>}
               </div>
+              {b.location && <div className="small muted ellipsis" style={{ marginTop: 2 }}>📍 {b.location}</div>}
             </div>
-          </Link>
+          </Item>
         );
       })}
     </div>
@@ -68,6 +85,11 @@ export function BookBrowser({ base = {}, hide = [], queueLink = false }: { base?
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>(() => loadPref(SORT_KEY, { key: 'adicao', desc: true }));
   const [filters, setFilters] = useState<Filters>({});
   const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState<Set<string> | null>(null);
+  const sel: Selection | undefined = picked ? {
+    ids: picked,
+    toggle: (id) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; }),
+  } : undefined;
 
   const years = useMemo(() => [...new Set([...lib.meta.values()].flatMap((m) => m.years))].sort().reverse(), [lib.meta]);
   const shown = useMemo(
@@ -80,7 +102,7 @@ export function BookBrowser({ base = {}, hide = [], queueLink = false }: { base?
   const active = countActive(filters);
 
   return (
-    <div>
+    <div className={picked ? 'selecting' : undefined}>
       <div className="row between" style={{ marginBottom: 10 }}>
         <ChipSelect
           scroll
@@ -94,6 +116,7 @@ export function BookBrowser({ base = {}, hide = [], queueLink = false }: { base?
       <div className="row between nowrap" style={{ marginBottom: 12 }}>
         <span className="small muted">{shown.length} {shown.length === 1 ? 'livro' : 'livros'}</span>
         <div className="row nowrap" style={{ gap: 4 }}>
+          <button className={picked ? 'small' : 'secondary small'} onClick={() => setPicked(picked ? null : new Set())}>{picked ? 'Cancelar' : 'Selecionar'}</button>
           <button className="secondary small" onClick={() => setOpen(true)}>Filtros{active ? ` (${active})` : ''}</button>
           <button
             className="icon"
@@ -124,10 +147,19 @@ export function BookBrowser({ base = {}, hide = [], queueLink = false }: { base?
               <h3 style={{ margin: 0 }}>{sec.title}</h3>
               {isRated(sec.rating) && <Stars value={sec.rating} />}
             </div>
-            {view === 'grade' ? <BookGrid books={sec.items} meta={lib.meta} /> : <BookList books={sec.items} meta={lib.meta} />}
+            {view === 'grade' ? <BookGrid books={sec.items} meta={lib.meta} sel={sel} /> : <BookList books={sec.items} meta={lib.meta} sel={sel} />}
           </div>
         ))
-      ) : view === 'grade' ? <BookGrid books={shown} meta={lib.meta} /> : <BookList books={shown} meta={lib.meta} />}
+      ) : view === 'grade' ? <BookGrid books={shown} meta={lib.meta} sel={sel} /> : <BookList books={shown} meta={lib.meta} sel={sel} />}
+
+      {picked && (
+        <BulkBar
+          ids={shown.filter((b) => picked.has(b.id)).map((b) => b.id)}
+          total={shown.length}
+          onAll={() => setPicked(picked.size >= shown.length && shown.every((b) => picked.has(b.id)) ? new Set() : new Set(shown.map((b) => b.id)))}
+          onDone={() => setPicked(null)}
+        />
+      )}
 
       {open && (
         <Modal title="Filtros e ordem" onClose={() => setOpen(false)}>
