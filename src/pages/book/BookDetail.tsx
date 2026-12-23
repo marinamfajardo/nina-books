@@ -6,7 +6,7 @@ import { BookForm } from '../../components/BookForm';
 import { FeelingPicker } from '../../components/FeelingPicker';
 import { feelingLabel } from '../../domain/feelings';
 import { countryName } from '../../domain/countries';
-import { CaptureButton, ChipSelect, Cover, Modal, Progress, Stars, fmtDate, useToast } from '../../components/ui';
+import { CaptureButton, ChipSelect, Cover, Modal, Progress, Stars, fmtDate, fmtReadDate, useToast } from '../../components/ui';
 import { CoverStep } from '../../components/CoverCropper';
 import { shrinkImage } from '../../services/media';
 import { db } from '../../db';
@@ -131,8 +131,8 @@ export default function BookDetail() {
               <div><span className="muted">Formato</span><br /><b>{book.format ? FORMAT_LABEL[book.format] : '—'}</b></div>
               <div><span className="muted">Exemplar</span><br /><b>{book.ownership ? OWNERSHIP_LABEL[book.ownership] : '—'}</b></div>
               <div><span className="muted">📍 Onde está</span><br /><b>{loan ? `Emprestado para ${loan.person}` : book.location ?? '—'}</b></div>
-              {last && <div><span className="muted">Início</span><br /><b>{fmtDate(last.startedAt)}</b></div>}
-              {last?.finishedAt && <div><span className="muted">{last.outcome === 'abandonada' ? 'Desisti em' : 'Conclusão'}</span><br /><b>{fmtDate(last.finishedAt)}</b></div>}
+              {last && <div><span className="muted">Início</span><br /><b>{last.approx && last.startedAt === last.finishedAt ? 'Não lembro' : fmtDate(last.startedAt)}</b></div>}
+              {last?.finishedAt && <div><span className="muted">{last.outcome === 'abandonada' ? 'Desisti em' : 'Conclusão'}</span><br /><b>{fmtReadDate(last.finishedAt, last.approx)}</b></div>}
             </div>
             {loan && <div className="alert info small">📤 Emprestado para <b>{loan.person}</b> desde {fmtDate(loan.date)}. <Link to="/emprestimos">Ver empréstimos</Link></div>}
           </div>

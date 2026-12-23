@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { Cover, fmtDate, PageTitle, Stars } from '../components/ui';
+import { Cover, fmtDate, fmtReadDate, PageTitle, Stars } from '../components/ui';
 import { useLibrary } from '../data/hooks';
 import { STATUS_LABEL } from '../domain/constants';
 import { authorStats, rankAuthors, rankBooks, type AuthorSort } from '../domain/rankings';
@@ -68,7 +68,7 @@ export default function Ranking() {
                   {x.times > 1 && <span className="badge">lido {x.times}×</span>}
                 </div>
               </div>
-              {x.finishedAt && <span className="small muted">{fmtDate(x.finishedAt)}</span>}
+              {x.finishedAt && <span className="small muted">{fmtReadDate(x.finishedAt, x.approx)}</span>}
             </Link>
           ))}
         </div>

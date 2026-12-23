@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { fmtDate, Modal, useToast } from '../../components/ui';
+import { fmtDate, fmtReadDate, Modal, useToast } from '../../components/ui';
 import { db, type Book, type Reading, type Session } from '../../db';
 import { addSession } from '../../data/actions';
 import { bookReadingStats } from '../../domain/rankings';
@@ -122,10 +122,10 @@ export function ReadingTab({ book, sessions, readings }: { book: Book; sessions:
               <h3 style={{ margin: 0 }}>{r.number === 1 ? 'Primeira leitura' : `${r.number}ª leitura (releitura)`}</h3>
               <span className="badge">{r.outcome === 'andamento' ? 'Em andamento' : r.outcome === 'concluida' ? 'Concluída' : 'Abandonada'}</span>
             </div>
-            <p className="small muted">{fmtDate(r.startedAt)}{r.finishedAt ? ` → ${fmtDate(r.finishedAt)}` : ' → hoje'}</p>
+            <p className="small muted">{r.approx && r.startedAt === r.finishedAt ? 'Início: não lembro' : fmtDate(r.startedAt)}{r.finishedAt ? ` → ${fmtReadDate(r.finishedAt, r.approx)}` : ' → hoje'}</p>
             {ss.map((s) => (
               <div key={s.id} className="row between small" style={{ padding: '6px 0', borderTop: '1px solid var(--border)' }}>
-                <span>{fmtDate(s.date)}</span>
+                <span>{s.approx ? fmtReadDate(s.date, r.approx ?? 'mes') : fmtDate(s.date)}</span>
                 <span>p. {s.startPage} → {s.endPage} <b>(+{sessionPages(s)})</b>{s.auto ? ' · ao concluir' : ''}</span>
                 <span className="muted">{s.durationSec ? formatDuration(s.durationSec) : ''}</span>
                 <button className="icon small" aria-label="Apagar sessão" onClick={() => confirm('Apagar esta sessão?') && db.sessions.delete(s.id)}>✕</button>
@@ -136,7 +136,7 @@ export function ReadingTab({ book, sessions, readings }: { book: Book; sessions:
                 <summary style={{ cursor: 'pointer' }}>Corrigir datas</summary>
                 <div className="grid2 mt">
                   <label className="field"><span>Início</span><input type="date" value={r.startedAt} onChange={(e) => e.target.value && db.readings.update(r.id, { startedAt: e.target.value })} /></label>
-                  <label className="field"><span>Fim</span><input type="date" value={r.finishedAt ?? ''} onChange={(e) => e.target.value && db.readings.update(r.id, { finishedAt: e.target.value })} /></label>
+                  <label className="field"><span>Fim</span><input type="date" value={r.finishedAt ?? ''} onChange={(e) => e.target.value && db.readings.update(r.id, { finishedAt: e.target.value, approx: undefined })} /></label>
                 </div>
                 <button className="danger small mt" onClick={async () => {
                   if (!confirm('Apagar esta leitura e suas sessões?')) return;

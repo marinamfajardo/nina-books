@@ -13,7 +13,8 @@ export function rankBooks(books: Book[], readings: Reading[], year?: string) {
   return books
     .map((b) => {
       const fin = finishedIn(readings, b.id, year);
-      return { book: b, finishedAt: fin.map((r) => r.finishedAt!).sort().pop(), times: fin.length };
+      const lastR = [...fin].sort((a, c) => a.finishedAt!.localeCompare(c.finishedAt!)).pop();
+      return { book: b, finishedAt: lastR?.finishedAt, approx: lastR?.approx, times: fin.length };
     })
     .filter((x) => x.times > 0 || (!year && (x.book.status === 'lido' || x.book.status === 'relendo')))
     .sort((a, b) =>

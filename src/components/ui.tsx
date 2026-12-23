@@ -227,6 +227,14 @@ export const fmtDate = (iso?: string) => {
   const d = iso.length === 10 ? new Date(`${iso}T12:00:00`) : new Date(iso);
   return d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
 };
+/** Data de leitura: quando só foi informado o mês ou o ano, mostra só isso (sem inventar o dia). */
+export const fmtReadDate = (iso?: string, approx?: 'ano' | 'mes') => {
+  if (!iso) return '';
+  if (approx === 'ano') return iso.slice(0, 4);
+  if (approx === 'mes') return new Date(`${iso.slice(0, 7)}-15T12:00:00`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  return fmtDate(iso);
+};
+
 export const fmtDateTime = (iso: string) =>
   new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
