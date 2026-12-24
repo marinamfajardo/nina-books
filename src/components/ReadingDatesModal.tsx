@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { db, type Reading } from '../db';
-import { fromStored, startApproxOf, toStored } from '../domain/readDate';
-import { today } from '../domain/stats';
+import type { Reading } from '../db';
+import { setReadingDates } from '../data/saveDraft';
+import { fromStored, startApproxOf } from '../domain/readDate';
 import { MonthYearPicker } from './MonthYearPicker';
 import { Modal, useToast } from './ui';
 
@@ -13,14 +13,7 @@ export function ReadingDatesModal({ reading, onClose }: { reading: Reading; onCl
   const ended = reading.outcome !== 'andamento';
 
   const save = async () => {
-    const now = today();
-    const f = ended ? toStored(end, now, true, reading.finishedAt ?? now) : undefined;
-    const s = toStored(start, now, false, f?.date ?? reading.startedAt);
-    await db.readings.update(reading.id, {
-      startedAt: f && s.date > f.date ? f.date : s.date,
-      startApprox: s.approx,
-      ...(f ? { finishedAt: f.date, approx: f.approx } : {}),
-    });
+    await setReadingDates(reading.id, start, ended ? end : undefined);
     toast('Datas atualizadas 📅');
     onClose();
   };

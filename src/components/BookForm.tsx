@@ -82,8 +82,10 @@ function SummaryChooser({ d, set, authors }: { d: BookDraft; set: (p: Partial<Bo
   );
 }
 
-export function BookForm({ initial, onSave, onCancel, saveLabel = 'Salvar', withSummary = false }: {
+export function BookForm({ initial, onSave, onCancel, saveLabel = 'Salvar', withSummary = false, dates = false }: {
   initial: BookDraft; onSave: (d: BookDraft) => Promise<void> | void; onCancel?: () => void; saveLabel?: string; withSummary?: boolean;
+  /** mostra as datas da leitura (ao editar um livro já começado/lido) */
+  dates?: boolean;
 }) {
   const [newPhoto, setNewPhoto] = useState<Blob | null>(null);
   const [listEdit, setListEdit] = useState<ListKind | null>(null);
@@ -196,7 +198,7 @@ export function BookForm({ initial, onSave, onCancel, saveLabel = 'Salvar', with
             ...(x.readYear || (status !== 'lido' && status !== 'desisti') ? {} : { readYear: now.year, readMonth: now.month }) }));
         }} />
       </div>
-      {withSummary && d.status && d.status !== 'quero_ler' && (
+      {(withSummary || dates) && d.status && d.status !== 'quero_ler' && (dates ? d.status === initial.status : true) && (
         <div className="card stack" style={{ background: 'var(--surface-2)', boxShadow: 'none' }}>
           <b>📅 Datas da leitura</b>
           <MonthYearPicker label="Comecei em" value={{ year: d.startYear, month: d.startMonth }} onChange={(v) => set({ startYear: v.year, startMonth: v.month })} />

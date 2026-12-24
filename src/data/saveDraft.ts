@@ -1,4 +1,4 @@
-import { toStored } from '../domain/readDate';
+import { toStored, type MonthYear } from '../domain/readDate';
 import type { BookDraft } from '../components/BookForm';
 import { db, type Book } from '../db';
 import { downloadCover } from '../services/bookLookup';
@@ -73,4 +73,18 @@ export async function linkBooks(aId: string, bId: string) {
   const old = new Set([a.workId, b.workId].filter(Boolean));
   const group = (await db.books.toArray()).filter((x) => x.id === a.id || x.id === b.id || (x.workId && old.has(x.workId)));
   for (const x of group) if (x.workId !== wid) await updateBook(x.id, { workId: wid });
+}
+
+/** Grava início e conclusão de uma leitura só com mês/ano (ou "não lembro"). */
+export async function setReadingDates(readingId: string, start: MonthYear, end?: MonthYear) {
+  const r = await db.readings.get(readingId);
+  if (!r) return;
+  const now = today();
+  const f = end && r.outcome !== 'andamento' ? toStored(end, now, true, r.finishedAt ?? now) : undefined;
+  const s = toStored(start, now, false, f?.date ?? r.finishedAt ?? r.startedAt);
+  await db.readings.update(r.id, {
+    startedAt: f && s.date > f.date ? f.date : s.date,
+    startApprox: s.approx,
+    ...(f ? { finishedAt: f.date, approx: f.approx } : {}),
+  });
 }
