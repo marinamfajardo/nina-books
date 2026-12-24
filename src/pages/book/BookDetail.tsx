@@ -1,3 +1,4 @@
+import { ReadingDatesModal } from '../../components/ReadingDatesModal';
 import { MonthYearPicker } from '../../components/MonthYearPicker';
 import { readDateLabel, startApproxOf, toStored, type MonthYear } from '../../domain/readDate';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -40,6 +41,7 @@ export default function BookDetail() {
   const tab = (params.get('aba') as Tab) || 'geral';
   const [editing, setEditing] = useState(false);
   const [similar, setSimilar] = useState<'menu' | 'pick' | null>(null);
+  const [editDates, setEditDates] = useState(false);
   const [coverPhoto, setCoverPhoto] = useState<Blob | null>(null);
   const [finishing, setFinishing] = useState<'lido' | 'desisti' | null>(null);
   const [finishWhen, setFinishWhen] = useState<MonthYear>(() => ({ year: new Date().getFullYear(), month: new Date().getMonth() + 1 }));
@@ -133,9 +135,11 @@ export default function BookDetail() {
               <div><span className="muted">Formato</span><br /><b>{book.format ? FORMAT_LABEL[book.format] : '—'}</b></div>
               <div><span className="muted">Exemplar</span><br /><b>{book.ownership ? OWNERSHIP_LABEL[book.ownership] : '—'}</b></div>
               <div><span className="muted">📍 Onde está</span><br /><b>{loan ? `Emprestado para ${loan.person}` : book.location ?? '—'}</b></div>
-              {last && <div><span className="muted">Início</span><br /><b>{readDateLabel(last.startedAt, startApproxOf(last))}</b></div>}
-              {last?.finishedAt && <div><span className="muted">{last.outcome === 'abandonada' ? 'Desisti em' : 'Conclusão'}</span><br /><b>{readDateLabel(last.finishedAt, last.approx)}</b></div>}
+              {last && <button type="button" className="date-cell" onClick={() => setEditDates(true)}><span className="muted">Início ✏️</span><br /><b>{readDateLabel(last.startedAt, startApproxOf(last))}</b></button>}
+              {last?.finishedAt && <button type="button" className="date-cell" onClick={() => setEditDates(true)}><span className="muted">{last.outcome === 'abandonada' ? 'Desisti em' : 'Conclusão'} ✏️</span><br /><b>{readDateLabel(last.finishedAt, last.approx)}</b></button>}
             </div>
+            {last && <button className="secondary small" onClick={() => setEditDates(true)}>📅 Mudar datas de início e conclusão</button>}
+            {editDates && last && <ReadingDatesModal reading={last} onClose={() => setEditDates(false)} />}
             {loan && <div className="alert info small">📤 Emprestado para <b>{loan.person}</b> desde {fmtDate(loan.date)}. <Link to="/emprestimos">Ver empréstimos</Link></div>}
           </div>
           <div className="card">

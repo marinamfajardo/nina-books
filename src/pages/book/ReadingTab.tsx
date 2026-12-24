@@ -1,5 +1,5 @@
-import { MonthYearPicker } from '../../components/MonthYearPicker';
-import { fromStored, readDateLabel, startApproxOf, toStored } from '../../domain/readDate';
+import { ReadingDatesModal } from '../../components/ReadingDatesModal';
+import { readDateLabel, startApproxOf } from '../../domain/readDate';
 import { useEffect, useState } from 'react';
 import { fmtDate, fmtReadDate, Modal, useToast } from '../../components/ui';
 import { db, type Book, type Reading, type Session } from '../../db';
@@ -88,6 +88,7 @@ export function SessionForm({ book, fromPage, durationSec, onClose }: { book: Bo
 
 export function ReadingTab({ book, sessions, readings }: { book: Book; sessions: Session[]; readings: Reading[] }) {
   const [form, setForm] = useState<{ duration?: number } | null>(null);
+  const [datesOf, setDatesOf] = useState<Reading | null>(null);
   const rs = [...readings].sort((a, b) => b.number - a.number);
   const open = rs.find((r) => r.outcome === 'andamento');
   const fromPage = open ? currentPage(sessions, open.id) : 0;
@@ -135,18 +136,9 @@ export function ReadingTab({ book, sessions, readings }: { book: Book; sessions:
             ))}
             {r.outcome !== 'andamento' && (
               <details className="small mt">
-                <summary style={{ cursor: 'pointer' }}>Corrigir datas</summary>
-                <div className="stack mt">
-                  <MonthYearPicker label="Início" value={fromStored(r.startedAt, startApproxOf(r))} onChange={(v) => {
-                    const s = toStored(v, today(), false, r.finishedAt ?? today());
-                    void db.readings.update(r.id, { startedAt: s.date, startApprox: s.approx });
-                  }} />
-                  <MonthYearPicker label={r.outcome === 'abandonada' ? 'Quando parei' : 'Conclusão'} value={fromStored(r.finishedAt, r.approx)} onChange={(v) => {
-                    const f = toStored(v, today(), true, r.finishedAt ?? today());
-                    void db.readings.update(r.id, { finishedAt: f.date, approx: f.approx, startApprox: startApproxOf(r) });
-                  }} />
-                  <p className="small muted">Deixe o ano em branco se não lembrar.</p>
-                </div>
+                <summary style={{ cursor: 'pointer' }}>Corrigir datas ou apagar</summary>
+                <button className="secondary small mt" onClick={() => setDatesOf(r)}>📅 Mudar início e conclusão</button>
+                <br />
                 <button className="danger small mt" onClick={async () => {
                   if (!confirm('Apagar esta leitura e suas sessões?')) return;
                   await db.sessions.where('readingId').equals(r.id).delete();
@@ -159,6 +151,7 @@ export function ReadingTab({ book, sessions, readings }: { book: Book; sessions:
       })}
 
       {form && <SessionForm book={book} fromPage={fromPage} durationSec={form.duration} onClose={() => setForm(null)} />}
+      {datesOf && <ReadingDatesModal reading={datesOf} onClose={() => setDatesOf(null)} />}
     </div>
   );
 }

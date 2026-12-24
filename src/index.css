@@ -408,3 +408,7 @@ span.cal-d { width: 12px; height: 12px; min-width: 12px; }
 }
 .bulk-bar > span { flex: 1; }
 .selecting { padding-bottom: 80px; }
+
+/* Início / Conclusão tocáveis na página do livro */
+.date-cell { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 0; box-shadow: none; display: block; font-weight: 400; justify-content: flex-start; }
+.date-cell b { text-decoration: underline dotted; text-underline-offset: 3px; }
