@@ -369,7 +369,7 @@ span.cal-d { width: 12px; height: 12px; min-width: 12px; }
 
 /* ---------- Mapa-múndi ---------- */
 .world-map svg { width: 100%; height: auto; display: block; margin-top: 8px; }
-.country { fill: var(--surface-2); stroke: var(--border); stroke-width: 0.5; }
+.country { fill: var(--surface-2); stroke: var(--border); stroke-width: 0.5; cursor: pointer; }
 .country.l1 { fill: #f6dde3; cursor: pointer; }
 .country.l2 { fill: #e8a3b1; cursor: pointer; }
 .country.l3 { fill: #c7354f; cursor: pointer; }

@@ -8,6 +8,8 @@ export const countryName = (code?: string) => (code ? countries.getName(code, 'p
 
 /** Código numérico usado no mapa (ex.: "BR" → "076"). */
 export const countryNumeric = (code: string) => countries.alpha2ToNumeric(code);
+/** Código de 2 letras a partir do número do país no mapa. */
+export const countryFromNumeric = (n: string) => countries.numericToAlpha2(n);
 
 /** Lista para escolher o país, em ordem alfabética. */
 export const COUNTRY_OPTIONS = Object.entries(countries.getNames('pt', { select: 'official' }))
@@ -23,10 +25,11 @@ export function toCountryCode(value?: string | null) {
 }
 
 /** Livros lidos por país de origem. */
-export function booksByCountry<T extends { country?: string; status: string }>(books: T[]) {
+/** Livros por país. `onlyRead`: só os lidos (lido/relendo); senão, todos os cadastrados. */
+export function booksByCountry<T extends { country?: string; status: string }>(books: T[], onlyRead = true) {
   const m = new Map<string, T[]>();
   for (const b of books) {
-    if (!b.country || (b.status !== 'lido' && b.status !== 'relendo')) continue;
+    if (!b.country || (onlyRead && b.status !== 'lido' && b.status !== 'relendo')) continue;
     if (!m.has(b.country)) m.set(b.country, []);
     m.get(b.country)!.push(b);
   }

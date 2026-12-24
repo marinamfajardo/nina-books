@@ -105,7 +105,8 @@ export default function Stats() {
       {tab === 'mapa' ? (
         <>
           <ReadingCalendar year={goalYear} sessions={lib.sessions} books={lib.bookMap} />
-          <WorldMap books={lib.books} />
+          <WorldMap books={lib.books} mode="lidos" />
+          <WorldMap books={lib.books} mode="todos" />
         </>
       ) : (
       <>
